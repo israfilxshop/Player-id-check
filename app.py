@@ -380,12 +380,9 @@ async def cmd_start(message: Message, bot: Bot) -> None:
         if is_new:
             await notify_new_user(bot, message)
     await message.answer(
-        "👋 স্বাগতম! Free Fire প্লেয়ারের সব ডিটেলস দেখতে লিখুন:\n"
+        "👋 স্বাগতম! Israfil ID checker এ Free Fire আইডির সব ডিটেলস দেখতে লিখুন:\n"
         "<code>/&lt;UID&gt;</code>\n\n"
-        "⚠️ <b>নিয়ম:</b> শুধু <code>/&lt;UID&gt;</code> ফরম্যাটে দিতে হবে।\n"
-        "• <code>/uid &lt;UID&gt;</code> দিলে কাজ করবে না\n"
-        "• শুধু <code>&lt;UID&gt;</code> দিলে কাজ করবে না"
-    )
+        "⚠️ <b>নিয়ম:</b> শুধু <code>/&lt;UID&gt;</code> ফরম্যাটে দিতে হবে।
 
 
 @dp.message(F.text.regexp(r"^/\d{5,15}$"))
