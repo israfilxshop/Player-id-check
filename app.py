@@ -379,10 +379,12 @@ async def cmd_start(message: Message, bot: Bot) -> None:
         is_new = storage.register_user(message.from_user.id, message.from_user.username, message.from_user.first_name)
         if is_new:
             await notify_new_user(bot, message)
-    await message.answer(
-        "👋 স্বাগতম! Israfil ID checker এ Free Fire আইডির সব ডিটেলস দেখতে লিখুন:\n"
+        await message.answer(
+        "👋 স্বাগতম! Israfil UID checker-এ Free Fire ID-র সব ডিটেলস দেখতে লিখুন:\n"
         "<code>/&lt;UID&gt;</code>\n\n"
-        "⚠️ <b>নিয়ম:</b> শুধু <code>/&lt;UID&gt;</code> ফরম্যাটে দিতে হবে।
+        "⚠️ <b>নিয়ম:</b> শুধু <code>/&lt;UID&gt;</code> ফরম্যাটে দিতে হবে।"
+    )
+
 
 
 @dp.message(F.text.regexp(r"^/\d{5,15}$"))
