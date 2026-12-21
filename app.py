@@ -292,8 +292,7 @@ def action_keyboard(uid: str) -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="🎒 Equipment & Pet", callback_data=f"eq:{uid}"),
         ],
         [
-            InlineKeyboardButton(text="📋 All Fields (104)", callback_data=f"fields:{uid}"),
-            InlineKeyboardButton(text="📄 Summary JSON", callback_data=f"json:{uid}"),
+            InlineKeyboardButton(text="📋 All Fields (104)", callback_data=f"fields:{uid}")
         ],
         [InlineKeyboardButton(text="🔄 Refresh Data", callback_data=f"refresh:{uid}")],
     ])
