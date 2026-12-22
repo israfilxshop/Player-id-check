@@ -33,12 +33,20 @@ ADMIN_IDS = {
 }
 NOTIFY_CHAT_ID = os.getenv("NOTIFY_CHAT_ID", "").strip()
 DB_PATH = os.getenv("DB_PATH", "bot_data.db")
+CACHE_TTL_SEC = int(os.getenv("CACHE_TTL_SEC", "300"))
 PORT = int(os.getenv("PORT", "10000"))
 PING_INTERVAL_SEC = int(os.getenv("PING_INTERVAL_SEC", "600"))
 PING_PROBE_UID = os.getenv("PING_PROBE_UID", "").strip()
 SELF_PING_URL = os.getenv("SELF_PING_URL", "").strip()
 
-ITEM_NAMES: dict[str, str] = {"1300000118": "Pet #1300000118"}
+# Price estimate settings (change these to match your own market)
+USD_BDT_RATE = float(os.getenv("USD_BDT_RATE", "123"))
+PRICE_PER_LEVEL = float(os.getenv("PRICE_PER_LEVEL", "20"))       # taka per level
+PRICE_PER_1000_LIKES = float(os.getenv("PRICE_PER_1000_LIKES", "30"))
+PRICE_PER_YEAR = float(os.getenv("PRICE_PER_YEAR", "200"))        # account age
+PRICE_PER_BADGE = float(os.getenv("PRICE_PER_BADGE", "2"))
+
+ITEM_NAMES: dict[str, str] = {"1300000118": "Pet 1300000118"}
 
 
 class Storage:
@@ -129,10 +137,14 @@ class Storage:
                 (uid, raw, now),
             )
 
-    def get_cache(self, uid: str) -> dict[str, Any] | None:
-        row = self.conn.execute("SELECT payload FROM cache WHERE uid = ?", (uid,)).fetchone()
+    def get_cache(self, uid: str, max_age_sec: int | None = None) -> dict[str, Any] | None:
+        row = self.conn.execute("SELECT payload, updated_at FROM cache WHERE uid = ?", (uid,)).fetchone()
         if not row:
             return None
+        if max_age_sec is not None:
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(row["updated_at"])
+            if age.total_seconds() > max_age_sec:
+                return None
         try:
             return json.loads(row["payload"])
         except json.JSONDecodeError:
@@ -210,6 +222,50 @@ def get_player(data: dict[str, Any]) -> dict[str, Any]:
     return data.get("player") if isinstance(data.get("player"), dict) else data
 
 
+def to_number(val: Any) -> float:
+    try:
+        return max(float(str(val).replace(",", "").strip()), 0.0)
+    except ValueError:
+        return 0.0
+
+
+def find_api_price(node: Any) -> list[tuple[str, str]]:
+    """Collect any price/worth fields that the API sends, at any depth."""
+    found: list[tuple[str, str]] = []
+    if isinstance(node, list):
+        for item in node:
+            found += find_api_price(item)
+    elif isinstance(node, dict):
+        label = str(node.get("label", ""))
+        if any(w in label.lower() for w in ("price", "worth")) and safe_plain(node.get("value")) != "N/A":
+            found.append((label, safe_plain(node.get("value"))))
+        for key, value in node.items():
+            if isinstance(value, (dict, list)):
+                found += find_api_price(value)
+            elif any(w in str(key).lower() for w in ("price", "worth")) and safe_plain(value) != "N/A":
+                found.append((str(key).replace("_", " ").title(), safe_plain(value)))
+    return list(dict.fromkeys(found))[:6]
+
+
+def estimate_price(p: dict[str, Any]) -> list[tuple[str, str]]:
+    eq = p.get("equipment") if isinstance(p.get("equipment"), dict) else {}
+    level = to_number(p.get("level"))
+    if not level:
+        return [("Price", "N/A")]
+    bdt = (
+        level * PRICE_PER_LEVEL
+        + to_number(p.get("likes")) / 1000 * PRICE_PER_1000_LIKES
+        + to_number(p.get("years_old")) * PRICE_PER_YEAR
+        + to_number(eq.get("bp_badges") or p.get("bp_badges")) * PRICE_PER_BADGE
+    )
+    low, high = bdt * 0.8, bdt * 1.2
+    return [
+        ("BDT", f"৳{low:,.0f} - ৳{high:,.0f}"),
+        ("USD", f"${low / USD_BDT_RATE:,.2f} - ${high / USD_BDT_RATE:,.2f}"),
+        ("Note", "আনুমানিক, অফিসিয়াল দাম নয়"),
+    ]
+
+
 def _render_text(title: str, sections: list[tuple[str, list[tuple[str, str]]]]) -> str:
     line = "━━━━━━━━━━━━━━━━━━"
     blocks = [f"✨ <b>{html.escape(title)}</b> ✨"]
@@ -275,6 +331,7 @@ def build_profile_text(data: dict[str, Any], elapsed_sec: float = 0.0, from_cach
             ("Guild Level", safe_plain(g.get("level") or p.get("guild_level"))),
             ("Members", f"{safe_plain(g.get('member_count') or p.get('guild_members'))}/{safe_plain(g.get('capacity') or p.get('guild_capacity'))}"),
         ]),
+        ("ID Price", find_api_price(data) or estimate_price(p)),
         ("API Telemetry", [
             ("API", api_status),
             ("SPEED", f"{elapsed_sec:.2f} sec"),
@@ -301,8 +358,8 @@ def build_guild_text(data: dict[str, Any], elapsed_sec: float = 0.0) -> str:
             ("UID", safe_plain(g.get("leader_uid") or p.get("guild_leader_uid"))),
             ("Region", safe_plain(g.get("leader_region") or p.get("guild_leader_region"))),
             ("Level / Likes", f"{safe_plain(g.get('leader_level') or p.get('guild_leader_level'))} / {safe_plain(g.get('leader_likes') or p.get('guild_leader_likes'))}"),
-            ("BR Rank", f"#{safe_plain(g.get('leader_br_rank') or p.get('guild_leader_br_rank'))} ({safe_plain(g.get('leader_br_points') or p.get('guild_leader_br_points'))} pts)"),
-            ("CS Rank", f"#{safe_plain(g.get('leader_cs_rank') or p.get('guild_leader_cs_rank'))} ({safe_plain(g.get('leader_cs_points') or p.get('guild_leader_cs_points'))} pts)"),
+            ("BR Rank", f"{safe_plain(g.get('leader_br_rank') or p.get('guild_leader_br_rank'))} ({safe_plain(g.get('leader_br_points') or p.get('guild_leader_br_points'))} pts)"),
+            ("CS Rank", f"{safe_plain(g.get('leader_cs_rank') or p.get('guild_leader_cs_rank'))} ({safe_plain(g.get('leader_cs_points') or p.get('guild_leader_cs_points'))} pts)"),
             ("Created", format_timestamp(g.get("leader_created_at") or p.get("guild_leader_created_at"))),
             ("Last Login", format_timestamp(g.get("leader_last_login") or p.get("guild_leader_last_login"))),
         ]),
@@ -386,7 +443,7 @@ async def fetch_player_data(uid: str) -> dict[str, Any]:
 async def get_or_fetch_data(uid: str, user_id: int | None = None, force_refresh: bool = False) -> tuple[dict[str, Any], bool, float]:
     t0 = time.perf_counter()
     if not force_refresh:
-        cached = storage.get_cache(uid)
+        cached = storage.get_cache(uid, CACHE_TTL_SEC)
         if cached:
             return cached, True, time.perf_counter() - t0
     try:
