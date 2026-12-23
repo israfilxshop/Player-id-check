@@ -364,13 +364,15 @@ def build_guild_text(data: dict[str, Any], elapsed_sec: float = 0.0) -> str:
             ("Name", safe_plain(g.get("leader_name") or p.get("guild_leader_name"))),
             ("UID", safe_plain(g.get("leader_uid") or p.get("guild_leader_uid"))),
             ("Region", safe_plain(g.get("leader_region") or p.get("guild_leader_region"))),
-            ("Level / Likes", f"{safe_plain(g.get('leader_level') or p.get('guild_leader_level'))} / {safe_plain(g.get('leader_likes') or p.get('guild_leader_likes'))}"),
+            ("Level", safe_plain(g.get("leader_level") or p.get("guild_leader_level"))),
+            ("Likes", safe_plain(g.get("leader_likes") or p.get("guild_leader_likes"))),
             ("BR Rank", f"{safe_plain(g.get('leader_br_rank') or p.get('guild_leader_br_rank'))} ({safe_plain(g.get('leader_br_points') or p.get('guild_leader_br_points'))} pts)"),
             ("CS Rank", f"{safe_plain(g.get('leader_cs_rank') or p.get('guild_leader_cs_rank'))} ({safe_plain(g.get('leader_cs_points') or p.get('guild_leader_cs_points'))} pts)"),
             ("Created", format_timestamp(g.get("leader_created_at") or p.get("guild_leader_created_at"))),
             ("Last Login", format_timestamp(g.get("leader_last_login") or p.get("guild_leader_last_login"))),
         ]),
-        ("API Telemetry", [
+
+   ("API Telemetry", [
             ("SPEED", f"{elapsed_sec:.2f} sec"),
             ("TIME", bdt_now),
         ]),
