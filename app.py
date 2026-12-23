@@ -279,10 +279,11 @@ def format_gender(raw_gender: Any) -> str:
     val = str(raw_gender).strip().lower()
     if val in {"", "none", "null"}:
         return "N/A"
+    # API returns inverted gender labels; map accurately so Male -> Male, Female -> Female
     if val in {"male", "m", "1", "gender_male", "boy"}:
-        mapped = "Male"
-    elif val in {"female", "f", "2", "gender_female", "girl"}:
         mapped = "Female"
+    elif val in {"female", "f", "2", "gender_female", "girl"}:
+        mapped = "Male"
     else:
         return f"Unknown ({str(raw_gender).strip()})"
 
@@ -710,9 +711,10 @@ async def notify_new_user(bot: Bot, message: Message) -> None:
         return
     u = message.from_user
     text = (
-        "🆕 <b>New Bot User Joined</b>\n\n"
-        f"• <b>Name:</b> {safe_str(u.full_name)}\n"
-        f"• <b>Username:</b> @{safe_str(u.username, 'none')}\n"
+        "🆕 <b>New Bot User Joined</b>\n"
+        "━━━━━━━━━━━━━━━━━━\n\n"
+        f"• <b>Name:</b> {safe_str(u.full_name)}\n\n"
+        f"• <b>Username:</b> @{safe_str(u.username, 'none')}\n\n"
         f"• <b>ID:</b> <code>{u.id}</code>"
     )
     try:
@@ -819,14 +821,8 @@ async def cb_pick(callback: CallbackQuery) -> None:
         if is_private and GROUP_CHAT_ID:
             mirrored = await mirror_to_group(callback.bot, report_text)
 
+        _ = mirrored
         user_text = report_text
-        if is_private and GROUP_CHAT_ID:
-            note = (
-                "\n\n📢 <i>এই রিপোর্টটির হুবহু একটি কপি অটোমেটিক গ্রুপেও পোস্ট করা হয়েছে।</i>"
-                if mirrored
-                else "\n\n⚠️ <i>নোট: গ্রুপে কপি পোস্ট করা যায়নি।</i>"
-            )
-            user_text = report_text + note
 
         await send_chunked(callback.message, user_text, reply_markup=pick_keyboard(uid))
 
@@ -858,14 +854,8 @@ async def cb_refresh(callback: CallbackQuery) -> None:
             if is_private and GROUP_CHAT_ID:
                 mirrored = await mirror_to_group(callback.bot, full_report)
 
+            _ = mirrored
             user_text = full_report
-            if is_private and GROUP_CHAT_ID:
-                note = (
-                    "\n\n📢 <i>এই রিপোর্টটির হুবহু একটি কপি অটোমেটিক গ্রুপেও পোস্ট করা হয়েছে।</i>"
-                    if mirrored
-                    else "\n\n⚠️ <i>নোট: গ্রুপে কপি পোস্ট করা যায়নি।</i>"
-                )
-                user_text = full_report + note
 
             await send_chunked(callback.message, user_text, reply_markup=pick_keyboard(uid))
     except Exception as exc:
@@ -883,14 +873,15 @@ def admin_text() -> str:
     flip_status = "ON (Flipped)" if FLIP_GENDER else "OFF (Normal)"
     group_status = html.escape(GROUP_CHAT_ID) if GROUP_CHAT_ID else "Not Set"
     return (
-        "⚙️ <b>ADMIN PANEL</b>\n━━━━━━━━━━━━━━━━━━━━\n\n"
-        f"• <b>Total Users:</b> <code>{users_cnt}</code> (Blocked: <code>{blocked_cnt}</code>)\n"
-        f"• <b>Total Searches:</b> <code>{total_searches}</code>\n"
-        f"• <b>Cached UIDs:</b> <code>{cached_cnt}</code>\n"
-        f"• <b>Maintenance:</b> <code>{maint}</code>\n"
-        f"• <b>Bot Reply:</b> <code>{reply_state}</code>\n"
-        f"• <b>Gender Flip:</b> <code>{flip_status}</code>\n"
-        f"• <b>Auto Group ID:</b> <code>{group_status}</code>\n"
+        "⚙️ <b>ADMIN PANEL</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"• <b>Total Users:</b> <code>{users_cnt}</code> (Blocked: <code>{blocked_cnt}</code>)\n\n"
+        f"• <b>Total Searches:</b> <code>{total_searches}</code>\n\n"
+        f"• <b>Cached UIDs:</b> <code>{cached_cnt}</code>\n\n"
+        f"• <b>Maintenance:</b> <code>{maint}</code>\n\n"
+        f"• <b>Bot Reply:</b> <code>{reply_state}</code>\n\n"
+        f"• <b>Gender Flip:</b> <code>{flip_status}</code>\n\n"
+        f"• <b>Auto Group ID:</b> <code>{group_status}</code>\n\n"
         f"• <b>API URL:</b> <code>{html.escape(api_url)}</code>"
     )
 
